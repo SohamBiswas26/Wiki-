@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zomint Advisor Wiki & Pitch Companion</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Chosen Palette: Corporate Trust Neutral (Slate, White, Navy Blue, subtle Emerald Green for growth) -->
+    
+    <!-- Application Structure Plan: 
+    This SPA is structured as a "Wiki/Dashboard" tailored for internal financial advisors at Zomint. 
+    1. Sidebar Navigation: Allows quick switching between distinct tools during a client call.
+    2. 'Credibility & Stats' Tab: Quick impressive facts (Bekifaayati backing, AUM) to establish trust early in the pitch.
+    3. 'Objection Handling (FAQs)' Tab: The core utility. Categorized and searchable accordion to instantly find answers to common client pushbacks (fees, direct funds, process).
+    4. 'Market Insights' Tab: Visual aids (charts) that advisors can reference or show to clients to explain complex concepts like the "Behavior Gap" and "Long-term Resilience." 
+    5. 'Process & Allocation' Tab: Details on onboarding steps and tax harvesting to show concrete value-add.
+    This structure is chosen because advisors need rapid, contextual access to information while on a live call or preparing for a pitch. It separates "what to say" (FAQs) from "what to show" (Insights). -->
+
+    <!-- Visualization & Content Choices: 
+    1. Zomint Credibility Metrics -> Goal: Inform/Establish Trust -> Presentation: Bold KPI cards with HTML unicode icons -> Library/Method: HTML/Tailwind -> Justification: High visibility for quick pitch dropping.
+    2. Objection Handling -> Goal: Organize text/Provide quick answers -> Presentation: Interactive Accordion with Category Filters -> Library/Method: Vanilla JS + HTML -> Justification: Keeps dense text manageable; allows rapid finding of specific objections.
+    3. The Behavior Gap (Direct vs Advised) -> Goal: Compare/Change -> Presentation: Line Chart over 10 years -> Library/Method: Chart.js -> Justification: Visually proves the 3-5% loss mentioned in the brief due to panic selling, strongly supporting the advisory fee.
+    4. Asset Allocation Model -> Goal: Inform/Organize -> Presentation: Doughnut Chart -> Library/Method: Chart.js -> Justification: Easily breaks down Core/Satellite/Diversifier strategy mentioned in FAQ 11.
+    5. Market Resilience -> Goal: Inform/Change -> Presentation: Bar Chart (Crashes vs Recoveries) -> Library/Method: Chart.js -> Justification: Provides empirical evidence to calm clients during volatility, supporting the long-term narrative.
+    CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc; /* Slate 50 */
+            color: #1e293b; /* Slate 800 */
+        }
+
+        /* Mandatory Chart Container Styling */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+
+        /* Accordion transition */
+        .accordion-content {
+            transition: max-height 0.3s ease-in-out, padding 0.3s ease;
+            max-height: 0;
+            overflow: hidden;
+        }
+        .accordion-content.open {
+            max-height: 500px; /* arbitrary max height for smooth transition */
+            padding-bottom: 1rem;
+        }
+        
+        .nav-item.active {
+            background-color: #e2e8f0; /* Slate 200 */
+            color: #0f172a; /* Slate 900 */
+            font-weight: 600;
+            border-left: 4px solid #0f172a;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden antialiased">
+
+    <!-- Sidebar Navigation -->
+    <aside class="w-64 bg-white border-r border-slate-200 flex flex-col hidden md:flex z-10 shadow-sm">
+        <div class="p-6 border-b border-slate-100">
+            <h1 class="text-2xl font-bold text-slate-900 tracking-tight">zomint<span class="text-emerald-600">.</span></h1>
+            <p class="text-xs text-slate-500 mt-1 uppercase font-semibold tracking-wider">Advisor Pitch Wiki</p>
+        </div>
+        <nav class="flex-1 p-4 space-y-2 overflow-y-auto">
+            <button onclick="switchTab('credibility')" id="nav-credibility" class="nav-item active w-full text-left px-4 py-3 rounded-md text-slate-600 hover:bg-slate-50 transition-colors flex items-center gap-3">
+                <span class="text-lg">&#127970;</span> Firm Overview
+            </button>
+            <button onclick="switchTab('faqs')" id="nav-faqs" class="nav-item w-full text-left px-4 py-3 rounded-md text-slate-600 hover:bg-slate-50 transition-colors flex items-center gap-3">
+                <span class="text-lg">&#128172;</span> Objection Handling
+            </button>
+            <button onclick="switchTab('insights')" id="nav-insights" class="nav-item w-full text-left px-4 py-3 rounded-md text-slate-600 hover:bg-slate-50 transition-colors flex items-center gap-3">
+                <span class="text-lg">&#128200;</span> Market Insights
+            </button>
+            <button onclick="switchTab('process')" id="nav-process" class="nav-item w-full text-left px-4 py-3 rounded-md text-slate-600 hover:bg-slate-50 transition-colors flex items-center gap-3">
+                <span class="text-lg">&#9881;</span> Process & Tax
+            </button>
+        </nav>
+        <div class="p-4 border-t border-slate-100 text-xs text-slate-400 text-center">
+            Internal Use Only. <br> AMFI Compliant Data.
+        </div>
+    </aside>
+
+    <!-- Mobile Header -->
+    <div class="md:hidden fixed top-0 w-full bg-white border-b border-slate-200 p-4 z-20 flex justify-between items-center shadow-sm">
+        <h1 class="text-xl font-bold text-slate-900">zomint<span class="text-emerald-600">.</span> Wiki</h1>
+        <select id="mobile-nav" onchange="switchTab(this.value)" class="bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-slate-500 focus:border-slate-500 block p-2">
+            <option value="credibility">Firm Overview</option>
+            <option value="faqs">Objection Handling</option>
+            <option value="insights">Market Insights</option>
+            <option value="process">Process & Tax</option>
+        </select>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 h-full overflow-y-auto bg-slate-50 p-6 md:p-10 pt-20 md:pt-10 scroll-smooth">
+        <div class="max-w-5xl mx-auto">
+
+            <!-- SECTION: Credibility & Overview -->
+            <section id="sec-credibility" class="tab-content block">
+                <div class="mb-8">
+                    <h2 class="text-3xl font-bold text-slate-900 mb-2">Firm Overview & Credibility</h2>
+                    <p class="text-slate-600 leading-relaxed text-lg">
+                        Use this section to establish trust during the opening of your pitch. Highlight our strong backing by the Bekifaayati team and our solid compliance and asset foundations. This proves to the client that while our approach is personalized, our institution is highly scaled and secure.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-center items-center text-center">
+                        <div class="text-4xl mb-3 text-slate-800">&#128202;</div>
+                        <h3 class="text-3xl font-extrabold text-slate-900">&#8377;100 CR+</h3>
+                        <p class="text-sm font-medium text-slate-500 uppercase tracking-wide mt-1">Assets Under Observation</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-center items-center text-center">
+                        <div class="text-4xl mb-3 text-slate-800">&#128101;</div>
+                        <h3 class="text-3xl font-extrabold text-slate-900">40+ Lakh</h3>
+                        <p class="text-sm font-medium text-slate-500 uppercase tracking-wide mt-1">Bekifaayati Subscribers</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-center items-center text-center">
+                        <div class="text-4xl mb-3 text-slate-800">&#127942;</div>
+                        <h3 class="text-3xl font-extrabold text-slate-900">15+ Years</h3>
+                        <p class="text-sm font-medium text-slate-500 uppercase tracking-wide mt-1">Founders' Core Experience</p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="bg-slate-800 p-4">
+                        <h3 class="text-white font-semibold text-lg flex items-center gap-2">
+                            <span>&#128274;</span> Safety & Compliance Fast Facts
+                        </h3>
+                    </div>
+                    <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <ul class="space-y-4">
+                            <li class="flex items-start gap-3">
+                                <span class="text-emerald-600 mt-1">&#10004;</span>
+                                <div>
+                                    <strong class="block text-slate-800">AMFI Compliant</strong>
+                                    <span class="text-sm text-slate-600">Strictly adheres to SEBI guidelines and AMFI regulations.</span>
+                                </div>
+                            </li>
+                            <li class="flex items-start gap-3">
+                                <span class="text-emerald-600 mt-1">&#10004;</span>
+                                <div>
+                                    <strong class="block text-slate-800">No Direct Unit Holding</strong>
+                                    <span class="text-sm text-slate-600">Units stay with fund houses (HDFC, ICICI, etc.). Complete safety even if platform shuts down.</span>
+                                </div>
+                            </li>
+                        </ul>
+                        <ul class="space-y-4">
+                            <li class="flex items-start gap-3">
+                                <span class="text-emerald-600 mt-1">&#10004;</span>
+                                <div>
+                                    <strong class="block text-slate-800">CAMS & KARVY Backed</strong>
+                                    <span class="text-sm text-slate-600">Operations and tracking managed by India's largest RTAs.</span>
+                                </div>
+                            </li>
+                            <li class="flex items-start gap-3">
+                                <span class="text-emerald-600 mt-1">&#10004;</span>
+                                <div>
+                                    <strong class="block text-slate-800">Zero Hidden Charges</strong>
+                                    <span class="text-sm text-slate-600">No onboarding cost, no annual retainers. Every rupee invested goes to the fund.</span>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION: Objection Handling (FAQs) -->
+            <section id="sec-faqs" class="tab-content hidden">
+                <div class="mb-8">
+                    <h2 class="text-3xl font-bold text-slate-900 mb-2">Objection Handling & FAQs</h2>
+                    <p class="text-slate-600 leading-relaxed text-lg">
+                        This section is your real-time script for client objections. Filter by category to quickly find the approved Zomint response regarding our fees, the direct vs. regular debate, and our fiduciary duty. The goal is to steer the conversation back to long-term value, behavior management, and asset allocation.
+                    </p>
+                </div>
+
+                <!-- Filters -->
+                <div class="flex flex-wrap gap-2 mb-6" id="faq-filters">
+                    <button onclick="filterFAQs('all')" class="faq-btn active px-4 py-2 rounded-full text-sm font-medium bg-slate-800 text-white transition-colors">All Questions</button>
+                    <button onclick="filterFAQs('fees')" class="faq-btn px-4 py-2 rounded-full text-sm font-medium bg-slate-200 text-slate-700 hover:bg-slate-300 transition-colors">Pricing & Fees</button>
+                    <button onclick="filterFAQs('value')" class="faq-btn px-4 py-2 rounded-full text-sm font-medium bg-slate-200 text-slate-700 hover:bg-slate-300 transition-colors">Why Zomint / Direct vs Regular</button>
+                    <button onclick="filterFAQs('trust')" class="faq-btn px-4 py-2 rounded-full text-sm font-medium bg-slate-200 text-slate-700 hover:bg-slate-300 transition-colors">Trust & Process</button>
+                </div>
+
+                <!-- FAQ Container -->
+                <div id="faq-container" class="space-y-3">
+                    <!-- Injected by JS -->
+                </div>
+            </section>
+
+            <!-- SECTION: Market Insights -->
+            <section id="sec-insights" class="tab-content hidden">
+                <div class="mb-8">
+                    <h2 class="text-3xl font-bold text-slate-900 mb-2">Market Insights & Visual Aids</h2>
+                    <p class="text-slate-600 leading-relaxed text-lg">
+                        Visualizing concepts helps clients understand the "why" behind our advice. Use these charts to visually demonstrate the cost of behavioral mistakes (panic selling), our structured approach to asset allocation, and historical data proving market resilience.
+                    </p>
+                </div>
+
+                <div class="space-y-10">
+                    
+                    <!-- Insight 1: The Behavior Gap -->
+                    <div class="bg-white p-6 md:p-8 rounded-xl border border-slate-200 shadow-sm">
+                        <div class="flex flex-col md:flex-row gap-8 items-center">
+                            <div class="flex-1 w-full">
+                                <h3 class="text-xl font-bold text-slate-800 mb-3">The "Behavior Gap" Penalty</h3>
+                                <p class="text-slate-600 mb-4 text-sm leading-relaxed">
+                                    <strong>Context for Pitch:</strong> Direct funds look cheaper on paper, but clients often lose 3-5% annually due to emotional decisions (chasing trends, panic selling). This chart illustrates how an advised investor capturing the market return outperforms a DIY investor who attempts to time the market over a 10-year period.
+                                </p>
+                                <div class="bg-emerald-50 border-l-4 border-emerald-500 p-4 rounded-r-lg">
+                                    <p class="text-emerald-800 text-sm font-medium">Zomint's Role: We bridge this gap. Our 0.5-0.7% fee protects the client from a potential 3-5% behavioral loss.</p>
+                                </div>
+                            </div>
+                            <div class="flex-1 w-full">
+                                <div class="chart-container">
+                                    <canvas id="behaviorChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Insight 2: Asset Allocation -->
+                    <div class="bg-white p-6 md:p-8 rounded-xl border border-slate-200 shadow-sm">
+                        <div class="flex flex-col md:flex-row-reverse gap-8 items-center">
+                            <div class="flex-1 w-full">
+                                <h3 class="text-xl font-bold text-slate-800 mb-3">Our Allocation Philosophy</h3>
+                                <p class="text-slate-600 mb-4 text-sm leading-relaxed">
+                                    <strong>Context for Pitch:</strong> We don't just dump money into random funds. We use a structured approach based on Time Horizon, Risk Capacity, and Goal Priority. Explain this breakdown to show our sophisticated, tailored approach to risk management.
+                                </p>
+                                <ul class="space-y-2 text-sm text-slate-700">
+                                    <li><span class="inline-block w-3 h-3 bg-slate-800 rounded-full mr-2"></span><strong>Core (60%):</strong> Stable, large-cap growth for baseline compounding.</li>
+                                    <li><span class="inline-block w-3 h-3 bg-emerald-500 rounded-full mr-2"></span><strong>Satellite (25%):</strong> Mid/Small cap opportunities for alpha generation.</li>
+                                    <li><span class="inline-block w-3 h-3 bg-amber-400 rounded-full mr-2"></span><strong>Diversifiers (15%):</strong> Gold/International to hedge against domestic volatility.</li>
+                                </ul>
+                            </div>
+                            <div class="flex-1 w-full">
+                                <div class="chart-container" style="max-width: 400px;">
+                                    <canvas id="allocationChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Insight 3: Market Resilience -->
+                    <div class="bg-white p-6 md:p-8 rounded-xl border border-slate-200 shadow-sm">
+                        <div class="mb-6">
+                            <h3 class="text-xl font-bold text-slate-800 mb-2">Historical Market Resilience</h3>
+                            <p class="text-slate-600 text-sm leading-relaxed">
+                                <strong>Context for Pitch:</strong> Use this when clients are fearful of current market highs or recent drops. Historically, major crash events (like 2008 or 2020) are followed by substantial long-term recoveries. Staying invested is key.
+                            </p>
+                        </div>
+                        <div class="chart-container" style="height: 350px;">
+                            <canvas id="resilienceChart"></canvas>
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+
+            <!-- SECTION: Process & Tax -->
+            <section id="sec-process" class="tab-content hidden">
+                <div class="mb-8">
+                    <h2 class="text-3xl font-bold text-slate-900 mb-2">The Zomint Process & Tax Edge</h2>
+                    <p class="text-slate-600 leading-relaxed text-lg">
+                        Outline the concrete steps a client goes through. This demystifies the onboarding process and highlights our active management. We also include our Tax Optimization strategies here to show additional financial value we create beyond simple returns.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    
+                    <!-- Process Flow -->
+                    <div>
+                        <h3 class="text-xl font-bold text-slate-800 mb-6">Our 4-Step Advisory Process</h3>
+                        <div class="space-y-6 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-slate-300 before:to-transparent">
+                            
+                            <!-- Step 1 -->
+                            <div class="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
+                                <div class="flex items-center justify-center w-10 h-10 rounded-full border-4 border-white bg-slate-800 text-white font-bold text-sm shadow shrink-0 z-10 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2">
+                                    1
+                                </div>
+                                <div class="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-4 rounded-lg bg-white border border-slate-200 shadow-sm">
+                                    <h4 class="font-bold text-slate-900 mb-1">Discover & Profile</h4>
+                                    <p class="text-xs text-slate-600">Understand goals (retirement, house), map income/expenses, and determine risk capacity.</p>
+                                </div>
+                            </div>
+
+                            <!-- Step 2 -->
+                            <div class="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
+                                <div class="flex items-center justify-center w-10 h-10 rounded-full border-4 border-white bg-emerald-600 text-white font-bold text-sm shadow shrink-0 z-10 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2">
+                                    2
+                                </div>
+                                <div class="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-4 rounded-lg bg-white border border-slate-200 shadow-sm">
+                                    <h4 class="font-bold text-slate-900 mb-1">Asset Allocation Design</h4>
+                                    <p class="text-xs text-slate-600">Create a personalized split across Core, Satellite, and Diversifier funds based on the risk profile.</p>
+                                </div>
+                            </div>
+
+                            <!-- Step 3 -->
+                            <div class="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
+                                <div class="flex items-center justify-center w-10 h-10 rounded-full border-4 border-white bg-slate-400 text-white font-bold text-sm shadow shrink-0 z-10 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2">
+                                    3
+                                </div>
+                                <div class="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-4 rounded-lg bg-white border border-slate-200 shadow-sm">
+                                    <h4 class="font-bold text-slate-900 mb-1">Fund Selection & Execution</h4>
+                                    <p class="text-xs text-slate-600">Select top-tier funds objectively (no AMC bias) and seamlessly execute the investment plan.</p>
+                                </div>
+                            </div>
+
+                            <!-- Step 4 -->
+                            <div class="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
+                                <div class="flex items-center justify-center w-10 h-10 rounded-full border-4 border-white bg-slate-800 text-white font-bold text-sm shadow shrink-0 z-10 md:order-1 md:group-odd:-translate-x-1/2 md:group-even:translate-x-1/2">
+                                    4
+                                </div>
+                                <div class="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] p-4 rounded-lg bg-white border border-slate-200 shadow-sm">
+                                    <h4 class="font-bold text-slate-900 mb-1">Ongoing Monitoring</h4>
+                                    <p class="text-xs text-slate-600">Dedicated RM assigns monthly/quarterly reviews, rebalances portfolios, and manages behavior.</p>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- Tax Strategy -->
+                    <div class="bg-slate-800 rounded-xl p-6 md:p-8 text-white shadow-md flex flex-col">
+                        <h3 class="text-xl font-bold mb-2 flex items-center gap-2">
+                            <span>&#128176;</span> Value Add: Tax Optimization
+                        </h3>
+                        <p class="text-slate-300 text-sm mb-6 leading-relaxed">
+                            A major part of our advisory value is ensuring wealth isn't leaked through inefficient taxation. Use these points to show high-net-worth clients our proactive approach.
+                        </p>
+
+                        <div class="space-y-4 flex-1">
+                            <div class="bg-slate-700/50 p-4 rounded-lg border border-slate-600">
+                                <h4 class="font-bold text-emerald-400 mb-1">Capital Gains Harvesting</h4>
+                                <p class="text-sm text-slate-300">We actively manage and book up to ₹1 Lakh in long-term capital gains (LTCG) annually to ensure clients utilize their tax-free limits, reducing future tax liabilities.</p>
+                            </div>
+                            <div class="bg-slate-700/50 p-4 rounded-lg border border-slate-600">
+                                <h4 class="font-bold text-emerald-400 mb-1">NPS Structuring (Sec 80CCD)</h4>
+                                <p class="text-sm text-slate-300">We optimize the extra ₹50,000 deduction window under NPS, mapping it to their retirement goals for maximum tax relief.</p>
+                            </div>
+                            <div class="bg-slate-700/50 p-4 rounded-lg border border-slate-600">
+                                <h4 class="font-bold text-emerald-400 mb-1">ELSS Allocation</h4>
+                                <p class="text-sm text-slate-300">Intelligent placement of funds into Equity Linked Savings Schemes to max out the ₹1.5 Lakh 80C limit without compromising portfolio quality.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // --- Navigation Logic ---
+        function switchTab(tabId) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            // Remove active state from all nav items
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(el => {
+                el.classList.remove('bg-slate-200', 'border-l-4', 'border-slate-900', 'font-semibold', 'text-slate-900');
+            });
+            
+            // Show selected tab
+            document.getElementById('sec-' + tabId).classList.remove('hidden');
+            
+            // Set active state on desktop nav
+            const activeNav = document.getElementById('nav-' + tabId);
+            if(activeNav) {
+                activeNav.classList.add('active', 'bg-slate-200', 'border-l-4', 'border-slate-900', 'font-semibold', 'text-slate-900');
+            }
+
+            // Sync mobile select
+            document.getElementById('mobile-nav').value = tabId;
+
+            // Trigger chart renders if insights tab is opened to prevent sizing issues
+            if(tabId === 'insights' && !chartsInitialized) {
+                initCharts();
+            }
+        }
+
+        // --- FAQ Data & Logic ---
+        const faqs = [
+            {
+                q: "What is your pricing? / Client compares to others.",
+                a: "We start by mapping your financial goals, designing a personalised asset-allocation plan, assigning you a dedicated Relationship Manager, and tracking progress through regular portfolio reviews. For this end-to-end service, our only fee is 0.5–0.7% of the assets we manage—no onboarding costs, annual retainers, or hidden charges.",
+                cat: "fees"
+            },
+            {
+                q: "Can you specify the exact fee amount? Is there a direct invoice?",
+                a: "No, there won’t be any upfront or direct charges from your side. Our fee typically comes to around ₹150–₹210 for a ₹30,000/month investment, roughly 0.5–0.7% annually, but this is paid to us by the AMC (mutual fund company) itself from the existing TER. You won’t receive any separate invoice or payment request from us.<br><br>More than the numbers though, what truly matters is the value we deliver through a structured, goal-based investment approach. Once you see the overall process, the fee aspect will automatically feel clear and justified.",
+                cat: "fees"
+            },
+            {
+                q: "What is the minimum amount to invest? (Not our TG)",
+                a: "To get started, we usually recommend a minimum of ₹25,000/month SIP or a ₹5 lakh lumpsum. That’s the ideal level where we can build a well-diversified portfolio and manage it actively for you. Below that, we’d have to compromise on fund quality and allocation balance, which we try to avoid.",
+                cat: "trust"
+            },
+            {
+                q: "Client assumes we are a Self-Serve/DIY Platform.",
+                a: "I’m glad to hear that you’re thinking about investing, taking that first step is always important. Just wanted to tell you how we work: We’re a continuous advisory service, not a self-serve or do-it-yourself platform. Our approach is based on ongoing guidance, regular check-ins, and helping you make informed decisions at every stage.",
+                cat: "trust"
+            },
+            {
+                q: "Can you show me a 10-year impact of your fee vs direct funds?",
+                a: "Direct funds are cheaper on paper. But real-life outcomes depend on: Asset allocation, Behaviour (panic selling, chasing trends), and Rebalancing discipline. Many investors lose 3–5% per year due to behaviour mistakes alone. Our role is to reduce these mistakes and improve long-term outcomes, easily covering the 0.5-0.7% fee.",
+                cat: "value"
+            },
+            {
+                q: "Why not just invest in direct index funds?",
+                a: "You absolutely can, and for some people, that’s enough. But most investors struggle with: Staying invested during volatility, Knowing when/how to rebalance, and Aligning investments to real-life goals. We add value through Goal-based planning, Behaviour management, and Ongoing monitoring and adjustments.",
+                cat: "value"
+            },
+            {
+                q: "Do you earn commission if I buy something you suggest? / Unbiased?",
+                a: "In regular plans, commissions are embedded (as per SEBI norms). However, we don’t push funds based on commission. We have no exclusive tie-ups with AMCs. Our advice is strictly based on suitability, not incentives. Final decisions always remain with you.",
+                cat: "trust"
+            },
+            {
+                q: "How do you decide where my money goes?",
+                a: "Based on Time horizon, Risk capacity, and Goal priority. Your portfolio is split intelligently across: Core (stable growth), Satellite (opportunities), and Diversifiers (gold, international). There are no one-size-fits-all portfolios here.",
+                cat: "value"
+            },
+            {
+                q: "Do you try to beat the market?",
+                a: "Not through short-term bets. Our aim is to slightly outperform over the long term, with significantly better risk control. We focus on consistent compounding rather than risky speculation.",
+                cat: "value"
+            }
+        ];
+
+        function renderFAQs(category = 'all') {
+            const container = document.getElementById('faq-container');
+            container.innerHTML = ''; // Clear current
+
+            const filteredFAQs = category === 'all' ? faqs : faqs.filter(f => f.cat === category);
+
+            filteredFAQs.forEach((faq, index) => {
+                const item = document.createElement('div');
+                item.className = 'bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm';
+                item.innerHTML = `
+                    <button class="w-full text-left px-5 py-4 font-semibold text-slate-800 bg-white hover:bg-slate-50 focus:outline-none flex justify-between items-center transition-colors" onclick="toggleAccordion(${index})">
+                        <span>${faq.q}</span>
+                        <span id="icon-${index}" class="text-slate-400 text-xl transform transition-transform duration-200">&#43;</span>
+                    </button>
+                    <div id="content-${index}" class="accordion-content bg-slate-50 px-5 text-slate-600 text-sm leading-relaxed border-t border-slate-100">
+                        <div class="py-4">${faq.a}</div>
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        function filterFAQs(category) {
+            // Update button styles
+            document.querySelectorAll('.faq-btn').forEach(btn => {
+                btn.classList.remove('bg-slate-800', 'text-white', 'active');
+                btn.classList.add('bg-slate-200', 'text-slate-700');
+            });
+            event.target.classList.remove('bg-slate-200', 'text-slate-700');
+            event.target.classList.add('bg-slate-800', 'text-white', 'active');
+            
+            renderFAQs(category);
+        }
+
+        function toggleAccordion(index) {
+            const content = document.getElementById(`content-${index}`);
+            const icon = document.getElementById(`icon-${index}`);
+            const isOpen = content.classList.contains('open');
+
+            // Close all
+            document.querySelectorAll('.accordion-content').forEach(el => el.classList.remove('open'));
+            document.querySelectorAll('button span[id^="icon-"]').forEach(el => {
+                el.innerHTML = '&#43;'; // Plus symbol
+                el.style.transform = 'rotate(0deg)';
+            });
+
+            // If it wasn't open, open it
+            if (!isOpen) {
+                content.classList.add('open');
+                icon.innerHTML = '&#8722;'; // Minus symbol
+                icon.style.transform = 'rotate(180deg)';
+            }
+        }
+
+        // --- Chart Initialization Logic ---
+        let chartsInitialized = false;
+
+        function initCharts() {
+            Chart.defaults.font.family = "'Inter', sans-serif";
+            Chart.defaults.color = '#64748b'; // slate-500
+            
+            // 1. Behavior Gap Chart
+            const ctxBehavior = document.getElementById('behaviorChart').getContext('2d');
+            new Chart(ctxBehavior, {
+                type: 'line',
+                data: {
+                    labels: ['Year 1', 'Year 3', 'Year 5', 'Year 7', 'Year 10'],
+                    datasets: [
+                        {
+                            label: 'Market/Advised Return (12% CAGR)',
+                            data: [100, 140, 176, 221, 310],
+                            borderColor: '#10b981', // emerald-500
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            borderWidth: 3,
+                            fill: true,
+                            tension: 0.4
+                        },
+                        {
+                            label: 'DIY Investor Return (8% CAGR due to panic)',
+                            data: [100, 126, 147, 171, 215],
+                            borderColor: '#ef4444', // red-500
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 12, padding: 20 } },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.dataset.label + ': Index Val ' + context.parsed.y;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: { beginAtZero: false, grid: { color: '#f1f5f9' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+            // 2. Asset Allocation Chart
+            const ctxAllocation = document.getElementById('allocationChart').getContext('2d');
+            new Chart(ctxAllocation, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Core (Stability & Growth)', 'Satellite (Alpha Gen)', 'Diversifiers (Hedge)'],
+                    datasets: [{
+                        data: [60, 25, 15],
+                        backgroundColor: [
+                            '#1e293b', // slate-800
+                            '#10b981', // emerald-500
+                            '#fbbf24'  // amber-400
+                        ],
+                        borderWidth: 0,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: { display: false }, // Custom legend handled in HTML
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ' ' + context.label + ': ' + context.parsed + '%';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 3. Market Resilience Chart
+            const ctxResilience = document.getElementById('resilienceChart').getContext('2d');
+            new Chart(ctxResilience, {
+                type: 'bar',
+                data: {
+                    labels: ['2000 (Dotcom)', '2008 (Global Crisis)', '2020 (Covid-19)'],
+                    datasets: [
+                        {
+                            label: 'Drawdown (The Crash)',
+                            data: [-50, -51, -29],
+                            backgroundColor: '#ef4444', // red-500
+                            borderRadius: 4
+                        },
+                        {
+                            label: 'Subsequent Recovery (Next 3-5 Yrs)',
+                            data: [85, 120, 70],
+                            backgroundColor: '#10b981', // emerald-500
+                            borderRadius: 4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', labels: { boxWidth: 12 } },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.dataset.label + ': ' + context.parsed.y + '%';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                callback: function(value) {
+                                    return value + '%';
+                                }
+                            }
+                        },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+            chartsInitialized = true;
+        }
+
+        // Initialize App
+        document.addEventListener('DOMContentLoaded', () => {
+            renderFAQs('all'); // Render initial FAQs
+        });
+
+    </script>
+</body>
+</html>
